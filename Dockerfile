@@ -15,6 +15,5 @@ RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY voice ./voice
 RUN mkdir -p /data
-VOLUME ["/data"]
 EXPOSE 3000
 CMD ["node", "dist/index.js"]
