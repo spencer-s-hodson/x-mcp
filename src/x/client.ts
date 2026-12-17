@@ -62,6 +62,10 @@ async function refreshAccessToken(refreshToken: string): Promise<OAuthTokens> {
   return tokens;
 }
 
+// X refresh tokens are single-use: two concurrent refreshes (e.g. scheduler + a tool call)
+// would invalidate each other and disconnect the account. Share one in-flight refresh.
+let refreshInFlight: Promise<OAuthTokens> | null = null;
+
 export async function getValidAccessToken(): Promise<string> {
   const stored = getOAuthTokens();
   if (!stored) {
@@ -70,7 +74,10 @@ export async function getValidAccessToken(): Promise<string> {
   const expiresMs = Date.parse(stored.expires_at);
   const bufferMs = 60_000;
   if (Date.now() + bufferMs >= expiresMs) {
-    const refreshed = await refreshAccessToken(stored.refresh_token);
+    refreshInFlight ??= refreshAccessToken(stored.refresh_token).finally(() => {
+      refreshInFlight = null;
+    });
+    const refreshed = await refreshInFlight;
     return refreshed.access_token;
   }
   return stored.access_token;

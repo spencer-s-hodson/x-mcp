@@ -228,12 +228,19 @@ export function cancelScheduled(id: number): ScheduledRow | undefined {
 export function claimDueScheduled(nowUtc: string, stalePostingBefore: string): ScheduledRow | null {
   const database = getDb();
   return runInTransaction(database, () => {
+    // A row stuck in 'posting' means the process died mid-request: X may or may not have
+    // published it, and X has no idempotency key to ask. Never auto-retry a public post;
+    // fail it and let the owner check their profile and reschedule if needed.
     database
       .prepare(
-        `UPDATE scheduled_posts SET status = 'scheduled', updated_at = ?
+        `UPDATE scheduled_posts SET status = 'failed', error = ?, updated_at = ?
          WHERE status = 'posting' AND updated_at < ?`
       )
-      .run(nowUtc, stalePostingBefore);
+      .run(
+        "Interrupted while posting; it may or may not be live. Check your X profile and reschedule if it is not.",
+        nowUtc,
+        stalePostingBefore
+      );
 
     const due = database
       .prepare(

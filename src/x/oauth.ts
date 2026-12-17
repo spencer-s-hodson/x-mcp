@@ -38,8 +38,9 @@ function checkSetupSecret(req: Request, res: Response): boolean {
 
 export function registerOAuthRoutes(app: Express): void {
   app.get("/auth", (req, res) => {
-    if (hasOAuthTokens()) {
-      res.status(200).send("X is already connected. OAuth setup is disabled.");
+    // With a valid secret, allow reconnecting (e.g. after a revoked/expired refresh token).
+    if (hasOAuthTokens() && typeof req.query.secret !== "string") {
+      res.status(200).send("X is already connected. Pass ?secret=... to reconnect.");
       return;
     }
     if (!checkSetupSecret(req, res)) return;
@@ -68,11 +69,7 @@ export function registerOAuthRoutes(app: Express): void {
   });
 
   app.get("/auth/callback", async (req, res) => {
-    if (hasOAuthTokens()) {
-      res.status(200).send("X is already connected.");
-      return;
-    }
-
+    // Gated by the single-use PKCE state, which only /auth (secret-protected) can mint.
     const code = req.query.code;
     const state = req.query.state;
     const error = req.query.error;

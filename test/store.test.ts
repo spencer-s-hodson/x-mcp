@@ -9,6 +9,7 @@ import {
   createScheduled,
   claimDueScheduled,
   markScheduledPosted,
+  getScheduled,
 } from "../src/store.js";
 
 describe("scheduled claim", () => {
@@ -39,5 +40,19 @@ describe("scheduled claim", () => {
     assert.equal(second, null);
 
     markScheduledPosted(row.id, "999");
+  });
+
+  it("fails a row stuck in posting instead of retrying it", () => {
+    const longAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const row = createScheduled("stuck", longAgo);
+    claimDueScheduled(longAgo, new Date(Date.now() - 7_200_000).toISOString());
+
+    const now = new Date().toISOString();
+    const stale = new Date(Date.now() - 600_000).toISOString();
+    assert.equal(claimDueScheduled(now, stale), null);
+
+    const after = getScheduled(row.id)!;
+    assert.equal(after.status, "failed");
+    assert.match(after.error ?? "", /Interrupted/);
   });
 });

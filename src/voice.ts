@@ -1,22 +1,21 @@
 import fs from "node:fs/promises";
+import path from "node:path";
 import { config } from "./config.js";
 import { listVoiceExamples } from "./store.js";
 
 export async function readVoiceGuide(): Promise<string> {
-  try {
-    return await fs.readFile(config.voiceGuidePath, "utf8");
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") {
-      return "# Voice guide\n\n(No guide file yet. Use update_voice_guide to create one.)\n";
+  for (const p of [config.voiceGuidePath, config.defaultVoiceGuidePath]) {
+    try {
+      return await fs.readFile(p, "utf8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     }
-    throw err;
   }
+  return "# Voice guide\n\n(No guide file yet. Use update_voice_guide to create one.)\n";
 }
 
 export async function writeVoiceGuide(content: string): Promise<void> {
-  const dir = config.voiceGuidePath.replace(/\/[^/]+$/, "");
-  await fs.mkdir(dir, { recursive: true });
+  await fs.mkdir(path.dirname(config.voiceGuidePath), { recursive: true });
   await fs.writeFile(config.voiceGuidePath, content, "utf8");
 }
 
